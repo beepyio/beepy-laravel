@@ -8,3 +8,5 @@ composer.lock
 !.env.example
 *.log
 .DS_Store
+/.kit/
+/package/
