@@ -1,0 +1,38 @@
+Beepy\Laravel\BeepyChannel
+Beepy\Laravel\BeepyChannel->send(object $notifiable, Illuminate\Notifications\Notification $notification): Beepy\Model\PostWriteResult
+Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->body(mixed $body): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->bodyType(string $bodyType): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->channel(string $channelId): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->collapseKey(string $collapseKey): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->event(string $event): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->expiresIn(int $seconds): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->idempotencyKey(string $idempotencyKey): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->language(string $language): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->links(array $links): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->priority(string $priority): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->tags(array $tags): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->text(string $text): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->toArray(): array<string, mixed>
+Beepy\Laravel\BeepyMessage->tone(string $tone): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage->url(string $url): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyMessage::create(string $title): Beepy\Laravel\BeepyMessage
+Beepy\Laravel\BeepyServiceProvider extends Illuminate\Support\ServiceProvider
+Beepy\Laravel\BeepyServiceProvider->boot(): void
+Beepy\Laravel\BeepyServiceProvider->register(): void
+Beepy\Laravel\Facades\Beepy extends Illuminate\Support\Facades\Facade
+Beepy\Laravel\Facades\Beepy::asks(): Beepy\Resource\Asks
+Beepy\Laravel\Facades\Beepy::channels(): Beepy\Resource\Channels
+Beepy\Laravel\Facades\Beepy::key(): Beepy\Resource\Key
+Beepy\Laravel\Facades\Beepy::posts(): Beepy\Resource\Posts
+Beepy\Laravel\Facades\Beepy::request(string $method, string $path, array<string, mixed> $query = [], mixed $json = null, ?string $idempotencyKey = null): Beepy\RawResponse
+Beepy\Laravel\Facades\Beepy::runs(): Beepy\Resource\Runs
+Beepy\Laravel\Http\Middleware\VerifyWebhook
+Beepy\Laravel\Http\Middleware\VerifyWebhook->handle(Illuminate\Http\Request $request, Closure $next): mixed
+config beepy.api_key
+config beepy.base_url
+config beepy.channel_id
+config beepy.max_tries
+config beepy.timeout
+config beepy.webhook_secret
+config beepy.webhook_tolerance

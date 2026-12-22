@@ -1,0 +1,154 @@
+<?php
+
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Joystery Ltd
+
+declare(strict_types=1);
+
+namespace Beepy\Laravel\Tests;
+
+use Beepy\Laravel\Tests\Stub\EventController;
+use Beepy\WaitResult;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * The code blocks of the README, word for word, in the files an app would have them in. They run in an app against a
+ * stand-in for the API, and PHPStan accepts them.
+ */
+final class ReadmeTest extends TestCase
+{
+    private static string $folder;
+
+    public static function setUpBeforeClass(): void
+    {
+        parent::setUpBeforeClass();
+        self::$folder = sys_get_temp_dir() . '/beepy-readme-' . bin2hex(random_bytes(6));
+        mkdir(self::$folder);
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        foreach (new \FilesystemIterator(self::$folder) as $file) {
+            unlink((string) $file);
+        }
+        rmdir(self::$folder);
+        parent::tearDownAfterClass();
+    }
+
+    /** @return array<string, string> The PHP blocks by the heading above them. */
+    private static function blocks(string $readme = __DIR__ . '/../README.md'): array
+    {
+        $readme = (string) file_get_contents($readme);
+        preg_match_all('/^## ([^\n]+)\n(?:(?!^## ).)*?^```php\n(.*?)^```$/ms', $readme, $found);
+        self::assertSame(substr_count($readme, '```php'), count($found[0]), 'a part with two blocks, or a block without a heading');
+
+        return array_combine($found[1], $found[2]);
+    }
+
+    /** @return array{string, string} The notification, and the line that sends it. An app has them in two files. */
+    private static function firstPost(): array
+    {
+        $parts = explode("\n}\n\n", self::blocks()['First post']);
+        self::assertCount(2, $parts);
+
+        return ["{$parts[0]}\n}\n", $parts[1]];
+    }
+
+    /** The block, with the ask of the PHP SDK's README in the place of its `[...]`, as the README says. */
+    private static function ask(): string
+    {
+        $php = self::blocks(__DIR__ . '/../vendor/beepyio/beepy/README.md')['Ask and wait for the answer'];
+        $ask = preg_match('/createAndWait\((\[.*\]), timeout: /s', $php, $found) === 1 ? $found[1] : self::fail('no ask in the README of the PHP SDK');
+        $block = self::blocks()['Ask and wait for the answer'];
+        self::assertSame(1, substr_count($block, '[...]'));
+
+        return str_replace('[...]', $ask, $block);
+    }
+
+    /** A file of the app. */
+    private static function file(string $code, string $before): string
+    {
+        $file = self::$folder . '/' . bin2hex(random_bytes(6)) . '.php';
+        file_put_contents($file, "<?php\n\ndeclare(strict_types=1);\n\n{$before}\n\n{$code}");
+
+        return $file;
+    }
+
+    /** @return array<string, string> The files that the blocks make. */
+    private static function files(): array
+    {
+        [$notification, $send] = self::firstPost();
+
+        return [
+            'notification' => self::file($notification, "use Beepy\\Laravel\\BeepyMessage;\nuse Illuminate\\Notifications\\Notification;"),
+            'send' => self::file($send, "use Illuminate\\Support\\Facades\\Notification;\n\n\$channelId = 'channel-1';"),
+            'ask' => self::file(self::ask() . "\nreturn \$result;\n", 'use Beepy\Laravel\Facades\Beepy;'),
+            'route' => self::file(self::blocks()['Check a webhook signature'], 'use ' . EventController::class . " as BeepyWebhookController;\nuse Illuminate\\Support\\Facades\\Route;"),
+        ];
+    }
+
+    public function test_every_block_is_tested(): void
+    {
+        self::assertSame(['First post', 'Ask and wait for the answer', 'Check a webhook signature'], array_keys(self::blocks()));
+    }
+
+    public function test_first_post(): void
+    {
+        $api = $this->api();
+        $files = self::files();
+        require $files['notification'];
+        require $files['send'];
+        self::assertSame([['title' => 'Deploy finished', 'text' => 'api v2.4.1 is live', 'channel_id' => 'channel-1']], $api->bodies());
+    }
+
+    /** @return iterable<array{string, bool}> */
+    public static function answers(): iterable
+    {
+        yield from [['approve', true], ['deny', false]];
+    }
+
+    #[DataProvider('answers')]
+    public function test_ask_and_wait_for_the_answer(string $option, bool $approved): void
+    {
+        $ask = ['id' => '0193f0a9-1111-7aaa-8bbb-000000000001', 'status' => 'pending'];
+        $answered = [...$ask, 'status' => 'answered', 'answer' => ['answers' => ['confirm' => ['options' => [$option]]]]];
+        $api = $this->api([201, $ask], [200, $answered]);
+        $result = require self::files()['ask'];
+        self::assertInstanceOf(WaitResult::class, $result);
+        self::assertSame($approved, $result->approved());
+        self::assertCount(2, $api->requests());
+        self::assertStringStartsWith('POST /v1/asks ', $api->requests()[0]['line']);
+    }
+
+    public function test_check_a_webhook_signature(): void
+    {
+        $this->configure(['webhook_secret' => 'whsec_' . base64_encode(self::SECRET_BYTES)]);
+        require self::files()['route'];
+        $body = '{"type":"ask.answered","timestamp":"2026-12-03T04:22:40Z","data":{}}';
+        $time = time();
+        $signature = base64_encode(hash_hmac('sha256', "msg_example.{$time}.{$body}", self::SECRET_BYTES, true));
+        $headers = ['HTTP_WEBHOOK_ID' => 'msg_example', 'HTTP_WEBHOOK_TIMESTAMP' => (string) $time, 'HTTP_WEBHOOK_SIGNATURE' => "v1,{$signature}"];
+        $this->call('POST', '/webhooks/beepy', server: $headers, content: $body)->assertOk()->assertSee('msg_example ask.answered');
+        $this->call('POST', '/webhooks/beepy', server: $headers, content: "{$body} ")->assertStatus(400);
+    }
+
+    public function test_the_names_for_env_are_those_of_the_config(): void
+    {
+        $config = (string) file_get_contents(__DIR__ . '/../config/beepy.php');
+        preg_match_all('/\bBEEPY_\w+/', (string) file_get_contents(__DIR__ . '/../README.md'), $found);
+        self::assertContains('BEEPY_API_KEY', $found[0]);
+        foreach ($found[0] as $name) {
+            self::assertStringContainsString("env('{$name}')", $config);
+        }
+    }
+
+    /** Level 5: from 6 on, PHPStan asks for the comments with types that a short example leaves out. */
+    public function test_phpstan_accepts_every_block(): void
+    {
+        $command = [PHP_BINARY, __DIR__ . '/../vendor/bin/phpstan', 'analyse', '--no-progress', '--level=5', '--error-format=raw', '--memory-limit=1G', '--configuration', __DIR__ . '/../phpstan.neon.dist', ...array_values(self::files())];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $printed = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        self::assertSame(0, proc_close($process), $printed);
+    }
+}
