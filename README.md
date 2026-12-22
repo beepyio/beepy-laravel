@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/beepy-laravel-lockup-color-on-dark.svg">
-    <img alt="beepy. and the Laravel logo" src=".github/assets/beepy-laravel-lockup-color-on-light.svg" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/beepyio/beepy-laravel/main/.github/assets/beepy-laravel-banner-dark.svg">
+    <img alt="beepy. and the Laravel logo, then the command composer require beepyio/beepy-laravel" src="https://raw.githubusercontent.com/beepyio/beepy-laravel/main/.github/assets/beepy-laravel-banner-light.svg" width="560">
   </picture>
 </p>
 
@@ -10,12 +10,108 @@
   Send posts and asks to yourself and your team in the Beepy mobile app.
 </p>
 
+<!-- NOT RELEASED YET. At 0.1.0: delete from this line to the line "AT 0.1.0:", both included, and the closing mark after the links. -->
+<p align="center">
+  <a href="https://github.com/beepyio/beepy-laravel/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-545B65?style=flat-square&labelColor=13253D"></a>
+</p>
+
+<p align="center">
+  <a href="https://docs.beepy.io/api">API reference</a> ·
+  <a href="https://app.beepy.io">Web dashboard</a> ·
+  <a href="https://beepy.io/support">Support</a>
+</p>
+
 > **Not released yet.** The Beepy package for Laravel is in development and there is no package to install. Until then, use the
 > [Beepy API](https://docs.beepy.io/api) directly.
 
-## Docs and help
+<!-- AT 0.1.0:
+<p align="center">
+  <a href="https://packagist.org/packages/beepyio/beepy-laravel"><img alt="packagist version" src="https://img.shields.io/packagist/v/beepyio/beepy-laravel?label=packagist&color=264D83&style=flat-square&labelColor=13253D"></a>
+  <a href="https://github.com/beepyio/beepy-laravel/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/beepyio/beepy-laravel/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/beepyio/beepy-laravel/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-545B65?style=flat-square&labelColor=13253D"></a>
+</p>
 
-- **Docs:** [API reference](https://docs.beepy.io/api)
-- **Help:** [Beepy support](https://beepy.io/support) for your account or delivery.
-- **Security:** report problems privately, as [`SECURITY.md`](SECURITY.md) describes.
-- **License:** [MIT](LICENSE). The Laravel logo belongs to Laravel. Not affiliated with Beepy.
+<p align="center">
+  <a href="https://docs.beepy.io/sdks/laravel">Docs</a> ·
+  <a href="https://docs.beepy.io/api">API reference</a> ·
+  <a href="https://app.beepy.io">Web dashboard</a> ·
+  <a href="https://beepy.io/support">Support</a>
+</p>
+-->
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/beepyio/beepy-laravel/main/.github/assets/beepy-sdk-ask-story-dark.png">
+    <img alt="An ask in Beepy: Ship v2.4.1 to production? Approve: approved by Dana Whitfield after 42s, the deploy runs. Deny: denied by Dana Whitfield after 1m 5s, nothing is deployed." src="https://raw.githubusercontent.com/beepyio/beepy-laravel/main/.github/assets/beepy-sdk-ask-story-light.png" width="584">
+  </picture>
+</p>
+
+## Install
+
+```sh
+composer require beepyio/beepy-laravel
+```
+
+You need Laravel 12 or 13, PHP 8.3 or newer, and the **Beepy mobile app** on your phone.
+
+## API key
+
+Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Put it in `.env`, never in code.
+
+```dotenv
+BEEPY_API_KEY=
+```
+
+## First post
+
+Beepy is a notification channel: return `beepy` from `via()`.
+
+```php
+class DeployFinished extends Notification
+{
+    public function via(object $notifiable): array { return ['beepy']; }
+
+    public function toBeepy(object $notifiable): BeepyMessage
+    {
+        return BeepyMessage::create('Deploy finished')->text('api v2.4.1 is live');
+    }
+}
+
+Notification::route('beepy', $channelId)->notify(new DeployFinished);  // or routeNotificationForBeepy() on a model
+```
+
+It reaches your Beepy workspace, not your own app's users. A key for several channels also needs the channel's ID.
+
+## Ask and wait for the answer
+
+```php
+$result = Beepy::asks()->createAndWait([...], timeout: 600);  // in a job or a command, not a web request
+```
+
+`$result->approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. The array is the same as in the [PHP SDK](https://github.com/beepyio/beepy-php#ask-and-wait-for-the-answer).
+
+## Report a run
+
+Report a job's progress, from start to end. `Beepy::runs()` has the methods of the [PHP SDK](https://github.com/beepyio/beepy-php#report-a-run).
+
+## Check a webhook signature
+
+Beepy signs every webhook event. The middleware checks it with `BEEPY_WEBHOOK_SECRET` from `.env` and answers `400` when the signature is wrong.
+
+```php
+Route::post('/webhooks/beepy', BeepyWebhookController::class)->middleware('beepy.webhook');
+```
+
+## Errors and retries
+
+Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once. The exceptions are those of the [PHP SDK](https://github.com/beepyio/beepy-php#errors-and-retries).
+
+## Versions and support
+
+Laravel 12 and 13 on PHP 8.3, 8.4, 8.5 and 8.6. An old version is dropped only in a minor release. While the version starts with 0, a minor release may also change a name; the changelog says when.
+
+- **Docs:** [Laravel](https://docs.beepy.io/sdks/laravel) · [API reference](https://docs.beepy.io/api) · [Webhooks](https://docs.beepy.io/api/webhooks)
+- **Help:** [Beepy support](https://beepy.io/support) for your account or delivery; [issues](https://github.com/beepyio/beepy-laravel/issues) for a bug in this package.
+- **Security:** report problems privately, as [`SECURITY.md`](https://github.com/beepyio/beepy-laravel/blob/main/SECURITY.md) describes.
+- **Privacy and terms:** [Privacy Policy](https://beepy.io/privacy) · [Terms of Service](https://beepy.io/terms)
+- **License:** [MIT](https://github.com/beepyio/beepy-laravel/blob/main/LICENSE). The Beepy name and logos are trademarks of Joystery Ltd and are not covered by it. The Laravel logo belongs to Laravel. Not affiliated with Beepy.
