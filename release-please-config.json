@@ -27,8 +27,7 @@
           "type": "generic",
           "path": "src/Version.php"
         }
-      ],
-      "release-as": "0.1.0"
+      ]
     }
   }
 }
