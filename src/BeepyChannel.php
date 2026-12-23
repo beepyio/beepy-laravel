@@ -10,13 +10,16 @@ namespace Beepy\Laravel;
 use Beepy\Beepy;
 use Beepy\Exception\BeepyException;
 use Beepy\Model\PostWriteResult;
-use Illuminate\Container\Container;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Notifications\Notification;
 
 /** The notification channel `beepy`: a notification that names it in `via()` is sent as a post. */
 final class BeepyChannel
 {
+    /** @internal Laravel makes it, with the app that the notification is sent in. */
+    public function __construct(private readonly Container $container) {}
+
     /**
      * Sends what the notification's `toBeepy($notifiable)` returns: a `BeepyMessage`, or an array as
      * `Beepy::posts()->create()` takes it.
@@ -28,8 +31,6 @@ final class BeepyChannel
      */
     public function send(object $notifiable, Notification $notification): PostWriteResult
     {
-        // Laravel keeps this object, so the client is asked for at each send: a test may have put another in its place.
-        $container = Container::getInstance();
         $message = method_exists($notification, 'toBeepy') ? $notification->toBeepy($notifiable) : null;
         $post = $message instanceof BeepyMessage ? $message->toArray() : $message;
         if (! is_array($post)) {
@@ -39,7 +40,7 @@ final class BeepyChannel
         $post['channel_id'] = self::first(
             $post['channel_id'] ?? null,
             method_exists($notifiable, 'routeNotificationFor') ? $notifiable->routeNotificationFor('beepy', $notification) : null,
-            $container->make(Repository::class)->get('beepy.channel_id'),
+            $this->container->make(Repository::class)->get('beepy.channel_id'),
         );
         if ($post['channel_id'] === null) {
             unset($post['channel_id']);
@@ -48,7 +49,8 @@ final class BeepyChannel
         // Laravel gives a notification one ID for each notifiable, and a queued one keeps it on every try.
         $key = $message instanceof BeepyMessage ? $message->ownIdempotencyKey() : null;
 
-        return $container->make(Beepy::class)->posts()->create($post, $key ?? $notification->id);
+        // Laravel keeps this object, so the client is asked for at each send: the key may be another now, or a fake in its place.
+        return $this->container->make(Beepy::class)->posts()->create($post, $key ?? $notification->id);
     }
 
     /** The first one that is there. An empty text counts as none: it is what an empty line in `.env` gives. */

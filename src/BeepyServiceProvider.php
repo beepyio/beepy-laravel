@@ -12,6 +12,7 @@ use Beepy\Exception\ConfigException;
 use Beepy\Laravel\Http\Middleware\VerifyWebhook;
 use Beepy\Webhook;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Routing\Router;
@@ -20,6 +21,10 @@ use Illuminate\Support\ServiceProvider;
 /**
  * Laravel finds it by itself. It gives the app one `Beepy\Beepy` and one `Beepy\Webhook` with the values of
  * `config/beepy.php`, the notification channel `beepy` and the middleware `beepy.webhook`.
+ *
+ * A value set later, as `config(['beepy.api_key' => $key])` for each tenant, counts from the next call of the facade, the next
+ * notification and the next webhook event on. A client that your code already holds keeps its key. In a queue worker the value
+ * stays for the jobs after it, so set it in every job.
  */
 final class BeepyServiceProvider extends ServiceProvider
 {
@@ -30,10 +35,10 @@ final class BeepyServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(self::CONFIG, 'beepy');
 
         // Both are made on first use: an app without a key still starts.
-        $this->app->singleton(Beepy::class, self::client(...));
-        $this->app->singleton(Webhook::class, self::webhook(...));
+        $this->app->bind(Beepy::class, self::sameWhile(['api_key', 'base_url', 'timeout', 'max_tries'], self::client(...)));
+        $this->app->bind(Webhook::class, self::sameWhile(['webhook_secret', 'webhook_tolerance'], self::webhook(...)));
         $this->callAfterResolving(ChannelManager::class, function (ChannelManager $channels): void {
-            $channels->extend('beepy', fn(): BeepyChannel => new BeepyChannel());
+            $channels->extend('beepy', fn(Container $app): BeepyChannel => new BeepyChannel($app));
         });
     }
 
@@ -43,6 +48,31 @@ final class BeepyServiceProvider extends ServiceProvider
         $this->callAfterResolving('router', function (Router $router): void {
             $router->aliasMiddleware('beepy.webhook', VerifyWebhook::class);
         });
+    }
+
+    /**
+     * Gives the same object again as long as these values of the config are the same, and never one made from other values: with
+     * it, a post would go out with the key of another tenant.
+     *
+     * @template T of object
+     *
+     * @param  list<string>  $names
+     * @param  \Closure(Application): T  $make
+     * @return \Closure(Application): T
+     */
+    private static function sameWhile(array $names, \Closure $make): \Closure
+    {
+        $last = null;
+
+        return static function (Application $app) use ($names, $make, &$last): object {
+            $config = $app->make(Repository::class);
+            $values = array_map(static fn(string $name): mixed => $config->get("beepy.{$name}"), $names);
+            if ($last === null || $last[0] !== $values) {
+                $last = [$values, $make($app)];
+            }
+
+            return $last[1];
+        };
     }
 
     private static function client(Application $app): Beepy

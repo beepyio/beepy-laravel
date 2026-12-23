@@ -10,7 +10,7 @@ namespace Beepy\Laravel\Http\Middleware;
 use Beepy\Exception\BeepyException;
 use Beepy\Exception\WebhookException;
 use Beepy\Webhook;
-use Illuminate\Container\Container;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -22,6 +22,9 @@ use Illuminate\Http\Response;
  */
 final class VerifyWebhook
 {
+    /** @internal Laravel makes it, with the app that the request came to. */
+    public function __construct(private readonly Container $container) {}
+
     /**
      * Without a usable `beepy.webhook_secret` in the config every request fails with that error, and none gets to the route.
      *
@@ -32,7 +35,7 @@ final class VerifyWebhook
     public function handle(Request $request, \Closure $next): mixed
     {
         // Not in the constructor: Laravel makes this object once more after the answer, and would fail there again.
-        $webhook = Container::getInstance()->make(Webhook::class);
+        $webhook = $this->container->make(Webhook::class);
         try {
             $event = $webhook->verify($request->getContent(), $request->headers->all());
         } catch (WebhookException) {

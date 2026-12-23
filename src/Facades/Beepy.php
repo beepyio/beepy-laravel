@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Facade;
 use PHPUnit\Framework\Assert;
 
 /**
- * The Beepy API with the key of `config/beepy.php`. Every method is one of the PHP SDK.
+ * The Beepy API with the key that `beepy.api_key` has in the config at each call. Every method is one of the PHP SDK.
  *
  * @method static \Beepy\Resource\Key key() The key itself: what it may do, and how to revoke it.
  * @method static \Beepy\Resource\Posts posts() Send, read, resolve and retract posts.
@@ -26,6 +26,9 @@ use PHPUnit\Framework\Assert;
  */
 final class Beepy extends Facade
 {
+    /** The app keeps the client, and makes another one when the config has another key. */
+    protected static $cached = false;
+
     /**
      * Beepy for your own tests: no network, no API key and no real wait. Call it before your code runs, and say on what it
      * returns what the person answers.
