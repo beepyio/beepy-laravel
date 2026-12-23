@@ -45,7 +45,7 @@ final class FakeTest extends TestCase
         self::assertCount(2, $fake->sentAsks());
     }
 
-    public function test_a_notification_goes_to_the_fake_also_after_a_real_one(): void
+    public function test_after_real_posts_the_notifications_and_the_facade_go_to_the_fake(): void
     {
         $api = $this->api();
         $person = new PersonWithChannel('channel-1');
@@ -58,12 +58,14 @@ final class FakeTest extends TestCase
         $person->notify(new Ping());
         Notification::route('beepy', 'channel-2')->notify(new Ping());
         (new Person())->notify(new QueuedPing()); // the queue of a test works at once
+        Beepy::posts()->create(['title' => 'After']);
         self::assertSame([
             ['title' => 'Ping', 'channel_id' => 'channel-1'],
             ['title' => 'Ping', 'channel_id' => 'channel-2'],
             ['title' => 'Ping', 'channel_id' => 'channel-3'],
+            ['title' => 'After'],
         ], $fake->sentPosts());
-        self::assertCount(3, array_unique(array_column($fake->sent(), 'idempotency_key')));
+        self::assertCount(4, array_unique(array_column($fake->sent(), 'idempotency_key')));
         self::assertCount(2, $api->requests());
     }
 
