@@ -72,7 +72,9 @@ It reaches your Beepy workspace, not your own app's users. A key for several cha
 $result = Beepy::asks()->createAndWait([...], timeout: 600);  // in a job or a command, not a web request
 ```
 
-Laravel stops a job after 60 seconds unless you change it: set the job's `$timeout` above the wait, and `retry_after` of the queue connection above that `$timeout`.
+Asks need a paid plan (Pro or higher).
+
+Laravel stops a job after 60 seconds unless you change it: set the job's `$timeout` above the wait, and `retry_after` of the queue connection above that `$timeout`. Set `$tries = 1`, or a second try asks again.
 
 `$result->approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. The array is the same as in the [PHP SDK](https://github.com/beepyio/beepy-php#ask-and-wait-for-the-answer).
 
