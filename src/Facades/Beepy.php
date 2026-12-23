@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 namespace Beepy\Laravel\Facades;
 
+use Beepy\Testing\FakeBeepy;
 use Illuminate\Support\Facades\Facade;
 
 /**
@@ -23,6 +24,22 @@ use Illuminate\Support\Facades\Facade;
  */
 final class Beepy extends Facade
 {
+    /**
+     * Beepy for your own tests: no network, no API key and no real wait. Call it before your code runs, and say on what it
+     * returns what the person answers.
+     *
+     * This facade, every `Beepy\Beepy` that Laravel hands out from now on, and the notification channel `beepy` send to the
+     * fake until the test ends. A second call starts with an empty one.
+     */
+    public static function fake(): FakeBeepy
+    {
+        $fake = new FakeBeepy();
+        self::swap($fake->client);
+        self::$app?->instance(FakeBeepy::class, $fake);
+
+        return $fake;
+    }
+
     protected static function getFacadeAccessor(): string
     {
         return \Beepy\Beepy::class;
