@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "29 4 * * 1"
+  workflow_dispatch: # also how a bot's pull request gets its run (start-ci)
+  workflow_call: # the Release workflow runs the same checks on the commit it releases
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail: a command that fails inside a pipe fails the step
+
+concurrency:
+  # In a called workflow `github.workflow` is the caller's name, so a release's checks never wait for the push run of the same
+  # commit. The word in front keeps this group apart from the caller's own.
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: Quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.6"
+          coverage: none
+          tools: composer:2.11.4
+        env:
+          fail-fast: "true"
+      - name: composer.json is valid
+        run: composer validate --strict
+      - name: The tools
+        run: composer update --no-interaction --no-progress
+      - name: Format (Pint)
+        run: composer lint
+      - name: Types (PHPStan)
+        run: composer analyse -- --no-progress
+      - name: Tests
+        run: composer test
+      - name: The public names are those in api.txt
+        run: composer api -- --check
+      - name: Dependency audit
+        run: composer audit
+      - name: Secret scan (gitleaks, full history)
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact .
+      - name: The package can be installed
+        run: |
+          version="$(grep -oE "[0-9]+\.[0-9]+\.[0-9]+" src/Version.php | head -n 1)"
+          scripts/package.sh build "$version" "$RUNNER_TEMP/package"
+
+  test:
+    name: Test (${{ matrix.os }}, Laravel ${{ matrix.laravel }}, PHP ${{ matrix.php }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # One macOS and one Windows job, not on a push to main. While the repository is private their minutes cost money: none then.
+        os: ${{ fromJSON((github.event.repository.private || github.event_name == 'push') && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        php: ["8.3", "8.4", "8.5", "8.6"]
+        laravel: ["12", "13"]
+        exclude:
+          - { os: macos-latest, php: "8.3" }
+          - { os: macos-latest, php: "8.4" }
+          - { os: macos-latest, php: "8.5" }
+          - { os: windows-latest, php: "8.3" }
+          - { os: windows-latest, php: "8.4" }
+          - { os: windows-latest, php: "8.5" }
+          - { php: "8.6", laravel: "12" } # Laravel 12 has no support for PHP 8.6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: fileinfo # Laravel needs it, and Windows has it switched off
+          coverage: none
+          tools: composer:2.11.4
+        env:
+          fail-fast: "true"
+      - name: The tools, with this Laravel
+        run: composer update --no-interaction --no-progress --with "laravel/framework:^${{ matrix.laravel }}.0"
+      - run: composer test
+
+  kit:
+    # The behavior is that of the PHP SDK, which plays the cases of the kit. Here its webhook events go through the middleware, and
+    # its list of names is compared with ours.
+    name: Kit (Laravel ${{ matrix.laravel }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        laravel: ["12", "13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.5"
+          coverage: none
+          tools: composer:2.11.4
+        env:
+          fail-fast: "true"
+      - name: The tools, with this Laravel
+        run: composer update --no-interaction --no-progress --with "laravel/framework:^${{ matrix.laravel }}.0"
+      - name: The kit that kit.lock names
+        run: |
+          version="$(jq -er .version kit.lock)"
+          curl -fsSL -o "$RUNNER_TEMP/kit.tar.gz" "https://github.com/beepyio/sdk-kit/releases/download/v$version/sdk-kit-$version.tar.gz"
+          echo "$(jq -er .sha256 kit.lock)  $RUNNER_TEMP/kit.tar.gz" | sha256sum --check --strict
+          mkdir .kit
+          tar -xzf "$RUNNER_TEMP/kit.tar.gz" -C .kit --strip-components=1
+      - name: Tests with the kit
+        run: BEEPY_KIT_DIR="$PWD/.kit" composer test
