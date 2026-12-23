@@ -136,7 +136,8 @@ final class ReadmeTest extends TestCase
     #[DataProvider('answers')]
     public function test_ask_and_wait_for_the_answer(string $option, bool $approved): void
     {
-        $ask = ['id' => '0193f0a9-1111-7aaa-8bbb-000000000001', 'status' => 'pending'];
+        $questions = [['key' => 'confirm', 'options' => [['key' => 'approve', 'label' => 'Approve'], ['key' => 'deny', 'label' => 'Deny']]]];
+        $ask = ['id' => '0193f0a9-1111-7aaa-8bbb-000000000001', 'title' => 'Ship v2.4.1 to production?', 'questions' => $questions, 'status' => 'pending'];
         $answered = [...$ask, 'status' => 'answered', 'answer' => ['answers' => ['confirm' => ['options' => [$option]]]]];
         $api = $this->api([201, $ask], [200, $answered]);
         $result = require self::files()['ask'];
