@@ -23,8 +23,9 @@ use Illuminate\Support\ServiceProvider;
  * `config/beepy.php`, the notification channel `beepy` and the middleware `beepy.webhook`.
  *
  * A value set later, as `config(['beepy.api_key' => $key])` for each tenant, counts from the next call of the facade, the next
- * notification and the next webhook event on. A client that your code already holds keeps its key. In a queue worker the value
- * stays for the jobs after it, so set it in every job.
+ * notification and the next webhook event on. In a queue worker the value stays for the jobs after it, so set it in every job.
+ * Set the key first, then take the client with the facade or `app(Beepy::class)`: a client that Laravel passed to `handle()` or
+ * to a constructor before keeps its key.
  */
 final class BeepyServiceProvider extends ServiceProvider
 {
