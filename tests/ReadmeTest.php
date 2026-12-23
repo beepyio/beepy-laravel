@@ -167,6 +167,18 @@ final class ReadmeTest extends TestCase
         yield 'nobody was told how to answer' => ['sent()', 'Nobody was told how to answer the ask "Ship v2.4.1?".'];
     }
 
+    public function test_a_forgotten_answer_shows_although_the_code_catches_everything(): void
+    {
+        $file = self::readersTest();
+        $code = (string) file_get_contents($file);
+        $ask = "Beepy::asks()->createAndWait([...Deploy::ASK, 'title' => \"Ship {\$tag}?\"])->approved()";
+        self::assertSame([1, 1], [substr_count($code, $ask), substr_count($code, '->deny()')]);
+        file_put_contents($file, str_replace([$ask, '->deny()'], ["rescue(fn() => {$ask}, false)", ''], $code));
+        [$exit, $printed] = self::runReadersTest($file);
+        self::assertNotSame(0, $exit, $printed);
+        self::assertStringContainsString('Nobody was told how to answer the ask "Ship v2.4.1?".', $printed);
+    }
+
     #[DataProvider('scripts')]
     public function test_test_your_code(string $line, string $expected): void
     {
@@ -174,12 +186,20 @@ final class ReadmeTest extends TestCase
         $code = (string) file_get_contents($file);
         self::assertSame(1, substr_count($code, '->deny()'));
         file_put_contents($file, str_replace('->deny()', "->{$line}", $code));
+        [$exit, $printed] = self::runReadersTest($file);
+        self::assertSame($line === 'deny()', $exit === 0, $printed);
+        self::assertStringContainsString($expected, $printed);
+    }
+
+    /** @return array{int, string} The exit code of PHPUnit and what it prints. */
+    private static function runReadersTest(string $file): array
+    {
         $command = [PHP_BINARY, __DIR__ . '/../vendor/bin/phpunit', '--no-configuration', '--bootstrap', __DIR__ . '/../vendor/autoload.php', $file];
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, self::$folder);
         self::assertIsResource($process);
         $printed = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
-        self::assertSame($line === 'deny()', proc_close($process) === 0, $printed);
-        self::assertStringContainsString($expected, $printed);
+
+        return [proc_close($process), $printed];
     }
 
     public function test_the_names_for_env_are_those_of_the_config(): void

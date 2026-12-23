@@ -80,13 +80,15 @@ class DeployFinished extends Notification
 Notification::route('beepy', $channelId)->notify(new DeployFinished);  // or routeNotificationForBeepy() on a model
 ```
 
-It reaches your Beepy workspace, not your own app's users. A key for several channels also needs the channel's ID.
+It reaches your Beepy workspace, not your own app's users. A key for several channels and no default channel also needs the channel's ID.
 
 ## Ask and wait for the answer
 
 ```php
 $result = Beepy::asks()->createAndWait([...], timeout: 600);  // in a job or a command, not a web request
 ```
+
+Laravel stops a job after 60 seconds unless you change it: set the job's `$timeout` above the wait, and `retry_after` of the queue connection above that `$timeout`.
 
 `$result->approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. The array is the same as in the [PHP SDK](https://github.com/beepyio/beepy-php#ask-and-wait-for-the-answer).
 
@@ -125,7 +127,7 @@ public function test_a_denied_deploy(): void
 
 Check what was sent with `Beepy::assertPostSent()`, `assertAskSent()` and `assertNothingSent()`.
 
-An ask without an answer in the script fails the test. A line of the script that no ask took is not reported, so check `Beepy::assertAskSent()` too. There are also `approve()`, `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
+An ask without an answer in the script fails the test. If your code or Laravel catches that error, `Beepy::assertAskSent()` still reports it. A line of the script that no ask took is not reported, so check `Beepy::assertAskSent()` too. There are also `approve()`, `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
 
 To try the real API, use a test key (`bpy_test_…`) with `test_outcome`.
 
