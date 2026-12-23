@@ -74,6 +74,31 @@ final class ReadmeTest extends TestCase
         return $file;
     }
 
+    /** The method of the block in a test class of the app, and the command that it calls. */
+    private static function readersTest(): string
+    {
+        $file = self::file(
+            "final class DeployTest extends TestCase\n{\n" . self::blocks()['Test your code'] . <<<'PHP'
+
+                protected function setUp(): void
+                {
+                    parent::setUp();
+                    Artisan::command('deploy {tag}', function (string $tag): void {
+                        if (Beepy::asks()->createAndWait([...Deploy::ASK, 'title' => "Ship {$tag}?"])->approved()) {
+                            Beepy::posts()->create(['title' => "{$tag} is live"]);
+                        }
+                    });
+                }
+            }
+
+            PHP,
+            "use Beepy\\Laravel\\Facades\\Beepy;\nuse Beepy\\Laravel\\Tests\\Stub\\Deploy;\nuse Beepy\\Laravel\\Tests\\TestCase;\nuse Illuminate\\Support\\Facades\\Artisan;",
+        );
+        rename($file, self::$folder . '/DeployTest.php');
+
+        return self::$folder . '/DeployTest.php';
+    }
+
     /** @return array<string, string> The files that the blocks make. */
     private static function files(): array
     {
@@ -83,13 +108,14 @@ final class ReadmeTest extends TestCase
             'notification' => self::file($notification, "use Beepy\\Laravel\\BeepyMessage;\nuse Illuminate\\Notifications\\Notification;"),
             'send' => self::file($send, "use Illuminate\\Support\\Facades\\Notification;\n\n\$channelId = 'channel-1';"),
             'ask' => self::file(self::ask() . "\nreturn \$result;\n", 'use Beepy\Laravel\Facades\Beepy;'),
+            'test' => self::readersTest(),
             'route' => self::file(self::blocks()['Check a webhook signature'], 'use ' . EventController::class . " as BeepyWebhookController;\nuse Illuminate\\Support\\Facades\\Route;"),
         ];
     }
 
     public function test_every_block_is_tested(): void
     {
-        self::assertSame(['First post', 'Ask and wait for the answer', 'Check a webhook signature'], array_keys(self::blocks()));
+        self::assertSame(['First post', 'Ask and wait for the answer', 'Check a webhook signature', 'Test your code'], array_keys(self::blocks()));
     }
 
     public function test_first_post(): void
@@ -130,6 +156,29 @@ final class ReadmeTest extends TestCase
         $headers = ['HTTP_WEBHOOK_ID' => 'msg_example', 'HTTP_WEBHOOK_TIMESTAMP' => (string) $time, 'HTTP_WEBHOOK_SIGNATURE' => "v1,{$signature}"];
         $this->call('POST', '/webhooks/beepy', server: $headers, content: $body)->assertOk()->assertSee('msg_example ask.answered');
         $this->call('POST', '/webhooks/beepy', server: $headers, content: "{$body} ")->assertStatus(400);
+    }
+
+    /** @return iterable<string, array{string, string}> What stands in the place of `deny()`, and what PHPUnit prints. */
+    public static function scripts(): iterable
+    {
+        yield 'as it is' => ['deny()', 'OK (1 test, 2 assertions)'];
+        yield 'somebody approves' => ['approve()', 'Posts sent: 1, expected: 0. Sent: "v2.4.1 is live".'];
+        yield 'nobody was told how to answer' => ['sent()', 'Nobody was told how to answer the ask "Ship v2.4.1?".'];
+    }
+
+    #[DataProvider('scripts')]
+    public function test_test_your_code(string $line, string $expected): void
+    {
+        $file = self::readersTest();
+        $code = (string) file_get_contents($file);
+        self::assertSame(1, substr_count($code, '->deny()'));
+        file_put_contents($file, str_replace('->deny()', "->{$line}", $code));
+        $command = [PHP_BINARY, __DIR__ . '/../vendor/bin/phpunit', '--no-configuration', '--bootstrap', __DIR__ . '/../vendor/autoload.php', $file];
+        $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, self::$folder);
+        self::assertIsResource($process);
+        $printed = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        self::assertSame($line === 'deny()', proc_close($process) === 0, $printed);
+        self::assertStringContainsString($expected, $printed);
     }
 
     public function test_the_names_for_env_are_those_of_the_config(): void

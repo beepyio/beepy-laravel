@@ -96,19 +96,42 @@ Report a job's progress, from start to end. `Beepy::runs()` has the methods of t
 
 ## Check a webhook signature
 
-Beepy signs every webhook event. The middleware checks it with `BEEPY_WEBHOOK_SECRET` from `.env` and answers `400` when the signature is wrong.
+Beepy signs every webhook event. The middleware checks it with `BEEPY_WEBHOOK_SECRET` from `.env` and answers `400` when the signature is wrong. The event is in `$request->attributes->get('beepy_event')`.
 
 ```php
 Route::post('/webhooks/beepy', BeepyWebhookController::class)->middleware('beepy.webhook');
 ```
 
+Laravel answers `419` to a webhook in `routes/web.php`: put the route in `routes/api.php` (`php artisan install:api` makes the file, and its paths start with `/api`), or [exclude its path](https://laravel.com/docs/csrf#csrf-excluding-uris) from the CSRF check.
+
 ## Errors and retries
 
 Calls are tried up to 3 times with the same idempotency key when another try can help. A quota and other `4xx` errors come back at once. The exceptions are those of the [PHP SDK](https://github.com/beepyio/beepy-php#errors-and-retries).
 
+## Test your code
+
+Call `Beepy::fake()` and say what the person answers: no network, no API key, no real wait.
+
+```php
+public function test_a_denied_deploy(): void
+{
+    Beepy::fake()->deny();
+    $this->artisan('deploy v2.4.1')->run();
+
+    Beepy::assertAskSent(fn (array $ask) => $ask['title'] === 'Ship v2.4.1?');
+    Beepy::assertPostSent(0);
+}
+```
+
+Check what was sent with `Beepy::assertPostSent()`, `assertAskSent()` and `assertNothingSent()`.
+
+An ask without an answer in the script fails the test. There are also `approve()`, `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
+
+To try the real API, use a test key (`bpy_test_…`) with `test_outcome`.
+
 ## Versions and support
 
-Laravel 12 and 13 on PHP 8.3, 8.4, 8.5 and 8.6. An old version is dropped only in a minor release. While the version starts with 0, a minor release may also change a name; the changelog says when.
+Laravel 12 on PHP 8.3 to 8.5, Laravel 13 on PHP 8.3 to 8.6. An old version is dropped only in a minor release. While the version starts with 0, a minor release may also change a name; the changelog says when.
 
 - **Docs:** [Laravel](https://docs.beepy.io/sdks/laravel) · [API reference](https://docs.beepy.io/api) · [Webhooks](https://docs.beepy.io/api/webhooks)
 - **Help:** [Beepy support](https://beepy.io/support) for your account or delivery; [issues](https://github.com/beepyio/beepy-laravel/issues) for a bug in this package.
