@@ -125,7 +125,7 @@ public function test_a_denied_deploy(): void
 
 Check what was sent with `Beepy::assertPostSent()`, `assertAskSent()` and `assertNothingSent()`.
 
-An ask without an answer in the script fails the test. There are also `approve()`, `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
+An ask without an answer in the script fails the test. A line of the script that no ask took is not reported, so check `Beepy::assertAskSent()` too. There are also `approve()`, `expire()`, `noAnswer()`, `fail($status, $code)` and `noNetwork()`.
 
 To try the real API, use a test key (`bpy_test_…`) with `test_outcome`.
 
