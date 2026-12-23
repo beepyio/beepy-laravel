@@ -22,6 +22,9 @@ Beepy\Laravel\BeepyServiceProvider->boot(): void
 Beepy\Laravel\BeepyServiceProvider->register(): void
 Beepy\Laravel\Facades\Beepy extends Illuminate\Support\Facades\Facade
 Beepy\Laravel\Facades\Beepy::asks(): Beepy\Resource\Asks
+Beepy\Laravel\Facades\Beepy::assertAskSent(callable|int|null $expected = null): void
+Beepy\Laravel\Facades\Beepy::assertNothingSent(): void
+Beepy\Laravel\Facades\Beepy::assertPostSent(callable|int|null $expected = null): void
 Beepy\Laravel\Facades\Beepy::channels(): Beepy\Resource\Channels
 Beepy\Laravel\Facades\Beepy::fake(): Beepy\Testing\FakeBeepy
 Beepy\Laravel\Facades\Beepy::key(): Beepy\Resource\Key
