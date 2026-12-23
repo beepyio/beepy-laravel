@@ -56,7 +56,7 @@ You need Laravel 12 or 13, PHP 8.3 or newer, and the **Beepy mobile app** on you
 
 ## API key
 
-Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Put it in `.env`, never in code.
+Make a key in the [web dashboard](https://app.beepy.io), in the channel's settings under **Credentials**. Put it in `.env`, never in code. To send an ask and wait for its answer, the key needs the permissions `asks:write` and `own:read`.
 
 ```dotenv
 BEEPY_API_KEY=
@@ -88,7 +88,7 @@ It reaches your Beepy workspace, not your own app's users. A key for several cha
 $result = Beepy::asks()->createAndWait([...], timeout: 600);  // in a job or a command, not a web request
 ```
 
-`$result->approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. The array is the same as in the [PHP SDK](https://github.com/beepyio/beepy-php#ask-and-wait-for-the-answer).
+`$result->approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. The array is the same as in the [PHP SDK](https://github.com/beepyio/beepy-php#ask-and-wait-for-the-answer).
 
 ## Report a run
 
@@ -96,13 +96,13 @@ Report a job's progress, from start to end. `Beepy::runs()` has the methods of t
 
 ## Check a webhook signature
 
-Beepy signs every webhook event. The middleware checks it with `BEEPY_WEBHOOK_SECRET` from `.env` and answers `400` when the signature is wrong. The event is in `$request->attributes->get('beepy_event')`.
+Beepy signs every webhook event. The middleware checks it with `BEEPY_WEBHOOK_SECRET` from `.env` and responds with `400` when the signature is wrong. The event is in `$request->attributes->get('beepy_event')`. An event can arrive more than once: skip an `$event->id` you have already handled.
 
 ```php
 Route::post('/webhooks/beepy', BeepyWebhookController::class)->middleware('beepy.webhook');
 ```
 
-Laravel answers `419` to a webhook in `routes/web.php`: put the route in `routes/api.php` (`php artisan install:api` makes the file, and its paths start with `/api`), or [exclude its path](https://laravel.com/docs/csrf#csrf-excluding-uris) from the CSRF check.
+Laravel responds with `419` to a webhook in `routes/web.php`: put the route in `routes/api.php` (`php artisan install:api` makes the file, and its paths start with `/api`), or [exclude its path](https://laravel.com/docs/csrf#csrf-excluding-uris) from the CSRF check.
 
 ## Errors and retries
 
@@ -110,7 +110,7 @@ Calls are tried up to 3 times with the same idempotency key when another try can
 
 ## Test your code
 
-Call `Beepy::fake()` and say what the person answers: no network, no API key, no real wait.
+Call `Beepy::fake()` and say what the person answers: no network, no API key, no real wait. This method goes into a feature test; `deploy` is your own command that sends the ask.
 
 ```php
 public function test_a_denied_deploy(): void
@@ -137,4 +137,4 @@ Laravel 12 on PHP 8.3 to 8.5, Laravel 13 on PHP 8.3 to 8.6. An old version is dr
 - **Help:** [Beepy support](https://beepy.io/support) for your account or delivery; [issues](https://github.com/beepyio/beepy-laravel/issues) for a bug in this package.
 - **Security:** report problems privately, as [`SECURITY.md`](https://github.com/beepyio/beepy-laravel/blob/main/SECURITY.md) describes.
 - **Privacy and terms:** [Privacy Policy](https://beepy.io/privacy) · [Terms of Service](https://beepy.io/terms)
-- **License:** [MIT](https://github.com/beepyio/beepy-laravel/blob/main/LICENSE). The Beepy name and logos are trademarks of Joystery Ltd and are not covered by it. The Laravel logo belongs to Laravel. Not affiliated with Beepy.
+- **License:** [MIT](https://github.com/beepyio/beepy-laravel/blob/main/LICENSE). The Beepy name and logos are trademarks of Joystery Ltd and are not covered by it. The Laravel logo belongs to Laravel. Beepy is not affiliated with Laravel.
