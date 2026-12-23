@@ -118,12 +118,13 @@ final class FakeTest extends TestCase
     /** An app in production has no PHPUnit, and the helper stays out of its way. */
     public function test_normal_use_loads_no_part_for_tests(): void
     {
+        // A dot in the patterns stands for the slash, which is a backslash on Windows.
         $program = 'require $argv[1]; $app = new Illuminate\Container\Container();'
             . '$app->instance(Beepy\Beepy::class, new Beepy\Beepy("bpy_test_example"));'
             . 'Illuminate\Support\Facades\Facade::setFacadeApplication($app);'
             . 'Beepy\Laravel\Facades\Beepy::posts();'
-            . 'echo count(preg_grep("~src/Testing/|Framework/Assert\.php~", get_included_files())), " ",'
-            . 'count(preg_grep("~src/Facades/Beepy\.php~", get_included_files()));';
+            . 'echo count(preg_grep("~src.Testing.|Framework.Assert\.php~", get_included_files())), " ",'
+            . 'count(preg_grep("~src.Facades.Beepy\.php~", get_included_files()));';
         $process = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', '-r', $program, __DIR__ . '/../vendor/autoload.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         self::assertIsResource($process);
         $printed = stream_get_contents($pipes[1]);
