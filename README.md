@@ -64,7 +64,7 @@ class DeployFinished extends Notification
 Notification::route('beepy', $channelId)->notify(new DeployFinished);  // or routeNotificationForBeepy() on a model
 ```
 
-It reaches your Beepy workspace, not your own app's users. A key for several channels and no default channel also needs the channel's ID.
+It reaches your Beepy workspace, not your own app's users. To reach your app's own users, with their consent, there is [Beepy Connect](https://docs.beepy.io/connect). A key for several channels and no default channel also needs the channel's ID.
 
 ## Ask and wait for the answer
 
