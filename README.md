@@ -74,9 +74,9 @@ $result = Beepy::asks()->createAndWait([...], timeout: 600);  // in a job or a c
 
 Asks need a paid plan (Pro or higher).
 
-Laravel stops a job after 60 seconds unless you change it: set the job's `$timeout` above the wait, and `retry_after` of the queue connection above that `$timeout`. Set `$tries = 1`, or a second try asks again.
+Laravel stops a job after 60 seconds unless you change it: set the job's `$timeout` two minutes above the wait, and `retry_after` of the queue connection above that `$timeout`. Set `$tries = 1`, or a second try asks again.
 
-`$result->approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. The array is the same as in the [PHP SDK](https://github.com/beepyio/beepy-php#ask-and-wait-for-the-answer).
+`$result->approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. An idempotency key of your own belongs to one ask: a used one returns the old ask with its old answer. The array is the same as in the [PHP SDK](https://github.com/beepyio/beepy-php#ask-and-wait-for-the-answer).
 
 ## Report a run
 
