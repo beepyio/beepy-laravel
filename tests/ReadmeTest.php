@@ -39,7 +39,7 @@ final class ReadmeTest extends TestCase
     private static function blocks(string $readme = __DIR__ . '/../README.md'): array
     {
         $readme = (string) file_get_contents($readme);
-        preg_match_all('/^## ([^\n]+)\n(?:(?!^## ).)*?^```php\n(.*?)^```$/ms', $readme, $found);
+        preg_match_all('/^##+ ([^\n]+)\n(?:(?!^##+ ).)*?^```php\n(.*?)^```$/ms', $readme, $found);
         self::assertSame(substr_count($readme, '```php'), count($found[0]), 'a part with two blocks, or a block without a heading');
 
         return array_combine($found[1], $found[2]);
@@ -108,6 +108,7 @@ final class ReadmeTest extends TestCase
             'notification' => self::file($notification, "use Beepy\\Laravel\\BeepyMessage;\nuse Illuminate\\Notifications\\Notification;"),
             'send' => self::file($send, "use Illuminate\\Support\\Facades\\Notification;\n\n\$channelId = 'channel-1';"),
             'ask' => self::file(self::ask() . "\nreturn \$result;\n", 'use Beepy\Laravel\Facades\Beepy;'),
+            'details' => self::file(self::blocks()['Show exactly what a yes starts'] . "\nreturn [\$result, \$command, \$where];\n", 'use Beepy\Laravel\Facades\Beepy;'),
             'test' => self::readersTest(),
             'route' => self::file(self::blocks()['Check a webhook signature'], 'use ' . EventController::class . " as BeepyWebhookController;\nuse Illuminate\\Support\\Facades\\Route;"),
         ];
@@ -115,7 +116,7 @@ final class ReadmeTest extends TestCase
 
     public function test_every_block_is_tested(): void
     {
-        self::assertSame(['First post', 'Ask and wait for the answer', 'Check a webhook signature', 'Test your code'], array_keys(self::blocks()));
+        self::assertSame(['First post', 'Ask and wait for the answer', 'Show exactly what a yes starts', 'Check a webhook signature', 'Test your code'], array_keys(self::blocks()));
     }
 
     public function test_first_post(): void
@@ -145,6 +146,35 @@ final class ReadmeTest extends TestCase
         self::assertSame($approved, $result->approved());
         self::assertCount(2, $api->requests());
         self::assertStringStartsWith('POST /v1/asks ', $api->requests()[0]['line']);
+    }
+
+    /** @return iterable<string, array{string, array<string, string>, bool}> */
+    public static function shown(): iterable
+    {
+        yield 'a yes' => ['approve', [], true];
+        yield 'a no' => ['deny', [], false];
+        yield 'a yes to another command' => ['approve', ['runs' => './deploy.sh --env staging'], false];
+    }
+
+    /** @param  array<string, string>  $other */
+    #[DataProvider('shown')]
+    public function test_show_exactly_what_a_yes_starts(string $option, array $other, bool $approved): void
+    {
+        $questions = [['key' => 'confirm', 'options' => [['key' => 'approve', 'label' => 'Approve'], ['key' => 'deny', 'label' => 'Deny']]]];
+        $details = ['runs' => './deploy.sh --env production', 'runs_kind' => 'command', 'where' => 'api-prod · /srv/api', 'tied' => true];
+        $ask = ['id' => '0193f0a9-1111-7aaa-8bbb-000000000001', 'title' => 'Deploy to production?', 'questions' => $questions, 'status' => 'pending', 'details' => $details];
+        $answered = [...$ask, 'status' => 'answered', 'answer' => ['answers' => ['confirm' => ['options' => [$option]]]], 'details' => [...$details, ...$other]];
+        $api = $this->api([201, $ask], [200, $answered]);
+        $returned = require self::files()['details'];
+        self::assertIsArray($returned);
+        [$result, $command, $where] = $returned;
+        self::assertInstanceOf(WaitResult::class, $result);
+        self::assertIsString($command);
+        self::assertIsString($where);
+        self::assertSame($approved, $result->approvedFor($command, $where));
+        $sent = $api->bodies()[0];
+        self::assertIsArray($sent);
+        self::assertSame($details, $sent['details']);
     }
 
     public function test_check_a_webhook_signature(): void

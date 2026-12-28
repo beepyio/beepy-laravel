@@ -73,6 +73,26 @@ final class WebhookTest extends TestCase
         self::assertSame(['msg_example', 'ask.answered', 'answered'], [$this->event->id, $this->event->type, $this->event->ask?->status]);
     }
 
+    /** The answer may come to a route long after the ask was sent, so the route looks at what the ask showed. */
+    public function test_the_ask_of_an_event_shows_what_its_yes_is_for(): void
+    {
+        $this->configure(['webhook_secret' => base64_encode(self::SECRET_BYTES)]);
+        $ask = ['status' => 'answered', 'answer' => ['answers' => ['confirm' => ['options' => ['approve']]]], 'details' => ['runs' => 'make deploy', 'where' => null]];
+        $counts = function (array $ask): ?bool {
+            $body = json_encode(['type' => 'ask.answered', 'data' => ['ask' => $ask]], JSON_THROW_ON_ERROR);
+            $this->deliver($body, self::signed($body))->assertOk();
+            self::assertInstanceOf(WebhookEvent::class, $this->event);
+
+            return $this->event->ask?->approvedFor('make deploy');
+        };
+        self::assertTrue($counts($ask));
+        self::assertFalse($counts([...$ask, 'details' => ['runs' => 'make deploy ', 'where' => null]]));
+        self::assertFalse($counts([...$ask, 'details' => ['runs' => 'make deploy', 'where' => 'api-prod']]));
+        self::assertFalse($counts([...$ask, 'details' => null]));
+        self::assertFalse($counts([...$ask, 'changed' => ['at' => '2026-12-03T04:25:00Z', 'now' => 'make clean', 'ask_id' => 'ask-2']]));
+        self::assertNull($counts([...$ask, 'changed' => 'yes'])); // an ask that cannot be read is none
+    }
+
     public function test_any_other_request_gets_an_empty_400(): void
     {
         $this->configure(['webhook_secret' => base64_encode(self::SECRET_BYTES), 'app.debug' => true]);

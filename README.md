@@ -78,6 +78,32 @@ Laravel stops a job after 60 seconds unless you change it: set the job's `$timeo
 
 `$result->approved()` is true only for **Approve**. Deny, no answer, an expired or canceled ask: all false. A stand-in's answer and a test key's answer count too: check `answered_as` and `source` in `$result->ask->answer` when they must not. An idempotency key of your own belongs to one ask: a used one returns the old ask with its old answer. The array is the same as in the [PHP SDK](https://github.com/beepyio/beepy-php#ask-and-wait-for-the-answer).
 
+### Show exactly what a yes starts
+
+With `details` the ask shows what will run, letter for letter, and where. `approvedFor()` is true only for a yes to exactly that:
+
+```php
+$command = './deploy.sh --env production';
+$where = 'api-prod · /srv/api';
+
+$result = Beepy::asks()->createAndWait([
+    'title' => 'Deploy to production?',
+    'questions' => [['key' => 'confirm', 'options' => [
+        ['key' => 'approve', 'label' => 'Approve', 'recommended' => true],
+        ['key' => 'deny', 'label' => 'Deny'],
+    ]]],
+    'details' => ['runs' => $command, 'runs_kind' => 'command', 'where' => $where, 'tied' => true],
+], timeout: 600);
+if ($result->approvedFor($command, $where)) { /* start exactly this command, once */ }
+```
+
+- **Compare with what you are about to start**, right before you start it, not with what the ask holds. When the command has changed since, ask again, with the ID of the old ask in `replaces` of the `details`.
+- **Every doubt is a no:** an ask without `details`, one more space, a `where` that only one side names.
+- **`'tied' => true` is your promise** that you start only what `runs` and `where` show, once. Beepy cannot check it, and the SDK does not know whether a yes was used before.
+- **Hide secrets yourself:** put `…` in the place of each and count them in `hidden_parts`, then compare with that same text. Never hide what a shell acts on.
+
+When Beepy does not show exactly the `details` you sent, the ask is canceled and the call throws a `DetailsException`. More about it is in the [PHP SDK](https://github.com/beepyio/beepy-php#show-exactly-what-a-yes-starts).
+
 ## Report a run
 
 Report a job's progress, from start to end. `Beepy::runs()` has the methods of the [PHP SDK](https://github.com/beepyio/beepy-php#report-a-run).
