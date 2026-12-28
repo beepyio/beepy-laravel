@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "29 4 * * 1"
+    - cron: "40 4 * * 1" # each SDK has an hour of its own, so that they do not ask for a Mac at the same time
   workflow_dispatch: # also how a bot's pull request gets its run (start-ci)
   workflow_call: # the Release workflow runs the same checks on the commit it releases
 
@@ -18,8 +18,9 @@ defaults:
 
 concurrency:
   # In a called workflow `github.workflow` is the caller's name, so a release's checks never wait for the push run of the same
-  # commit. The word in front keeps this group apart from the caller's own.
-  group: checks-${{ github.workflow }}-${{ github.ref }}
+  # commit. The word in front keeps this group apart from the caller's own. The event is in it because the weekly run can wait hours
+  # for a Mac, and a push must not wait behind it.
+  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -71,7 +72,8 @@ jobs:
   test:
     name: Test (${{ matrix.os }}, Laravel ${{ matrix.laravel }}, PHP ${{ matrix.php }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # GitHub counts the wait for a machine too, and a Mac can take hours. So that job may wait, and its steps have limits of their own.
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 360 || 15 }}
     strategy:
       fail-fast: false
       matrix:
@@ -89,9 +91,11 @@ jobs:
           - { php: "8.6", laravel: "12" } # Laravel 12 has no support for PHP 8.6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        timeout-minutes: 5
         with:
           php-version: ${{ matrix.php }}
           extensions: fileinfo # Laravel needs it, and Windows has it switched off
@@ -100,8 +104,11 @@ jobs:
         env:
           fail-fast: "true"
       - name: The tools, with this Laravel
+        timeout-minutes: 5
         run: composer update --no-interaction --no-progress --with "laravel/framework:^${{ matrix.laravel }}.0"
-      - run: composer test
+      - name: Tests
+        timeout-minutes: 10
+        run: composer test
 
   kit:
     # The behavior is that of the PHP SDK, which plays the cases of the kit. Here its webhook events go through the middleware, and

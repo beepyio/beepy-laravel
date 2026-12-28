@@ -48,11 +48,11 @@ final class BeepyMessage
     /**
      * More links, in this order.
      *
-     * @param  list<array<string, string>>  $links  Arrays with `url` and, if you like, `label`.
+     * @param  array<int, array<string, string>>  $links  Arrays with `url` and, if you like, `label`.
      */
     public function links(array $links): self
     {
-        return $this->with('links', $links);
+        return $this->with('links', array_values($links));
     }
 
     /** A free label for what happened, such as `deploy.finished`. */
@@ -61,10 +61,10 @@ final class BeepyMessage
         return $this->with('event', $event);
     }
 
-    /** @param  list<string>  $tags  Words to find and filter posts by. */
+    /** @param  array<int, string>  $tags  Words to find and filter posts by. */
     public function tags(array $tags): self
     {
-        return $this->with('tags', $tags);
+        return $this->with('tags', array_values($tags));
     }
 
     /** What the post means, such as `success` or `error`. It never changes the delivery. */
