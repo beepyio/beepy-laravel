@@ -71,6 +71,17 @@ final class ChannelTest extends TestCase
         self::assertSame(['errors-api-1'], $api->keys());
     }
 
+    public function test_tags_and_links_with_gaps_are_lists(): void
+    {
+        // array_filter() keeps the keys, and PHP writes an array with a missing key as an object, which is no list to the API.
+        $post = BeepyMessage::create('Deployed')
+            ->tags(array_filter(['', 'api', '', 'live']))
+            ->links(array_filter([null, ['url' => 'https://example.com/a']]))
+            ->toArray();
+
+        self::assertSame(['title' => 'Deployed', 'tags' => ['api', 'live'], 'links' => [['url' => 'https://example.com/a']]], $post);
+    }
+
     public function test_an_array_goes_out_as_it_is(): void
     {
         $api = $this->api();
