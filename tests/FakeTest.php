@@ -31,6 +31,18 @@ final class FakeTest extends TestCase
         self::assertSame($fake->client, Beepy::getFacadeRoot());
     }
 
+    public function test_a_yes_counts_for_what_the_ask_showed(): void
+    {
+        $fake = Beepy::fake();
+        $fake->approve();
+        $details = ['runs' => './deploy.sh --env production', 'where' => 'api-prod'];
+        $result = Beepy::asks()->createAndWait([...Deploy::ASK, 'details' => $details]);
+        self::assertTrue($result->approvedFor('./deploy.sh --env production', 'api-prod'));
+        self::assertFalse($result->approvedFor('./deploy.sh --env production'));
+        self::assertFalse($result->approvedFor('./deploy.sh --env staging', 'api-prod'));
+        Beepy::assertAskSent(static fn(array $ask): bool => $ask['details'] === $details);
+    }
+
     public function test_an_injected_client_is_that_of_the_fake(): void
     {
         $fake = Beepy::fake();
