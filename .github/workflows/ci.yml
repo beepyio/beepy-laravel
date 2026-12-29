@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
   schedule:
-    - cron: "40 4 * * 1" # each SDK has an hour of its own, so that they do not ask for a Mac at the same time
+    - cron: "40 4 * * 1"
   workflow_dispatch: # also how a bot's pull request gets its run (start-ci)
   workflow_call: # the Release workflow runs the same checks on the commit it releases
 
@@ -18,8 +18,8 @@ defaults:
 
 concurrency:
   # In a called workflow `github.workflow` is the caller's name, so a release's checks never wait for the push run of the same
-  # commit. The word in front keeps this group apart from the caller's own. The event is in it because the weekly run can wait hours
-  # for a Mac, and a push must not wait behind it.
+  # commit. The word in front keeps this group apart from the caller's own. The event is in it so that a push does not wait behind
+  # the weekly run.
   group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -72,19 +72,16 @@ jobs:
   test:
     name: Test (${{ matrix.os }}, Laravel ${{ matrix.laravel }}, PHP ${{ matrix.php }})
     runs-on: ${{ matrix.os }}
-    # GitHub counts the wait for a machine too, and a Mac can take hours. So that job may wait, and its steps have limits of their own.
-    timeout-minutes: ${{ matrix.os == 'macos-latest' && 360 || 15 }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # One macOS and one Windows job, not on a push to main. While the repository is private their minutes cost money: none then.
-        os: ${{ fromJSON((github.event.repository.private || github.event_name == 'push') && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        # One Windows job, not on a push to main. While the repository is private its minutes cost money: none then. The test on
+        # macOS has a workflow of its own: macos.yml.
+        os: ${{ fromJSON((github.event.repository.private || github.event_name == 'push') && '["ubuntu-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
         php: ["8.3", "8.4", "8.5", "8.6"]
         laravel: ["12", "13"]
         exclude:
-          - { os: macos-latest, php: "8.3" }
-          - { os: macos-latest, php: "8.4" }
-          - { os: macos-latest, php: "8.5" }
           - { os: windows-latest, php: "8.3" }
           - { os: windows-latest, php: "8.4" }
           - { os: windows-latest, php: "8.5" }
