@@ -36,7 +36,7 @@
 composer require beepyio/beepy-laravel
 ```
 
-You need Laravel 12 or 13, PHP 8.3 or newer, and the **Beepy mobile app** on your phone.
+You need Laravel 12 or 13, PHP 8.3 or newer, and the **Beepy mobile app** on your phone ([App Store](https://apps.apple.com/app/beepy/id6846029689) · [Google Play](https://play.google.com/store/apps/details?id=io.beepy.app)).
 
 ## API key
 
@@ -106,7 +106,7 @@ When Beepy does not show exactly the `details` you sent, the ask is canceled and
 
 ## Report a run
 
-Report a job's progress, from start to end. `Beepy::runs()` has the methods of the [PHP SDK](https://github.com/beepyio/beepy-php#report-a-run).
+Report a job's progress, from start to end. Like asks, runs need a paid plan (Pro or higher). `Beepy::runs()` has the methods of the [PHP SDK](https://github.com/beepyio/beepy-php#report-a-run).
 
 ## Check a webhook signature
 

@@ -1,0 +1,47 @@
+name: Test on macOS
+
+# The test itself. The workflow "macOS" (macos.yml) starts it, reads how it ended and reports it: start that one, not this one.
+# GitHub has few macOS machines, and a run that gets none ends as failed although nothing is wrong. Nothing in a run can change
+# that, so the job that needs a Mac is alone in this run.
+#
+# It tests the newest commit of the branch it is started on, for a pull request without the merge with main that CI tests. It
+# takes no commit to test as an input and no cache: a run on main could otherwise run other code and leave it in main's cache.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail: a command that fails inside a pipe fails the step
+
+concurrency:
+  group: macos-test-${{ github.ref }}
+  cancel-in-progress: true # a newer commit of the same branch takes the place of the older one
+
+jobs:
+  test:
+    name: Test (macos-latest, Laravel 13, PHP 8.6)
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        timeout-minutes: 5
+        with:
+          php-version: "8.6"
+          extensions: fileinfo # Laravel needs it
+          coverage: none
+          tools: composer:2.11.4
+        env:
+          fail-fast: "true"
+      - name: The tools, with this Laravel
+        timeout-minutes: 5
+        run: composer update --no-interaction --no-progress --with "laravel/framework:^13.0"
+      - name: Tests
+        timeout-minutes: 10 # a test that hangs is a failed step, not a stopped job
+        run: composer test
